@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>مواقيت الصلاة - السعودية</title>
+    <style>
+        :root {
+            --primary: #38bdf8;
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-dark);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            text-align: center;
+            width: 90%;
+            max-width: 500px;
+        }
+        .date-box {
+            margin-bottom: 20px;
+            padding: 10px;
+            background: rgba(56, 189, 248, 0.1);
+            border-radius: 12px;
+        }
+        .date-box div { font-size: 0.9rem; color: var(--primary); }
+        
+        .next-prayer {
+            font-size: 1.2rem;
+            margin: 15px 0;
+            padding: 15px;
+            background: var(--primary);
+            color: var(--bg-dark);
+            border-radius: 12px;
+            font-weight: bold;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            border: 2px solid #334155;
+            background-color: #334155;
+            color: white;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        .prayer-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        .prayer-card {
+            background-color: #334155;
+            padding: 15px;
+            border-radius: 15px;
+            transition: 0.3s;
+        }
+        .active { border: 2px solid var(--primary); background: #1e293b; }
+        .prayer-name { font-size: 1rem; color: #94a3b8; display: block; }
+        .prayer-time { font-size: 1.4rem; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="date-box">
+        <div id="hijri-date">التاريخ الهجري</div>
+        <div id="gregorian-date">التاريخ الميلادي</div>
+    </div>
+
+    <div id="next-prayer-msg" class="next-prayer">جاري حساب الصلاة القادمة...</div>
+    
+    <select id="city-select" onchange="getPrayers()">
+        <option value="Dammam">الدمام</option>
+        <option value="Riyadh">الرياض</option>
+        <option value="Makkah">مكة المكرمة</option>
+        <option value="Madinah">المدينة المنورة</option>
+        <option value="Jeddah">جدة</option>
+        <option value="Abha">أبها</option>
+    </select>
+
+    <div class="prayer-grid">
+        <div class="prayer-card" id="card-Fajr"><span class="prayer-name">الفجر</span><span class="prayer-time" id="Fajr">--:--</span></div>
+        <div class="prayer-card" id="card-Sunrise"><span class="prayer-name">الشروق</span><span class="prayer-time" id="Sunrise">--:--</span></div>
+        <div class="prayer-card" id="card-Dhuhr"><span class="prayer-name">الظهر</span><span class="prayer-time" id="Dhuhr">--:--</span></div>
+        <div class="prayer-card" id="card-Asr"><span class="prayer-name">العصر</span><span class="prayer-time" id="Asr">--:--</span></div>
+        <div class="prayer-card" id="card-Maghrib"><span class="prayer-name">المغرب</span><span class="prayer-time" id="Maghrib">--:--</span></div>
+        <div class="prayer-card" id="card-Isha"><span class="prayer-name">العشاء</span><span class="prayer-time" id="Isha">--:--</span></div>
+    </div>
+</div>
+
+<script>
+    async function getPrayers() {
+        const city = document.getElementById('city-select').value;
+        const url = `https://api.aladhan.com/v1/timingsByCity?city=${city}&country=Saudi Arabia&method=4`;
+        
+        try {
+            const response = await fetch(url);
+            const data = await response.json();
+            const timings = data.data.timings;
+            const date = data.data.date;
+
+            // عرض التاريخ
+            document.getElementById('hijri-date').innerText = `${date.hijri.day} ${date.hijri.month.ar} ${date.hijri.year}`;
+            document.getElementById('gregorian-date').innerText = date.readable;
+
+            // عرض الأوقات
+            const prayerNames = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+            prayerNames.forEach(p => {
+                document.getElementById(p).innerText = timings[p];
+            });
+
+            calculateNextPrayer(timings);
+        } catch (e) { console.log("Error"); }
+    }
+
+    function calculateNextPrayer(timings) {
+        const now = new Date();
+        const prayerTimes = [
+            { name: 'الفجر', time: timings.Fajr },
+            { name: 'الظهر', time: timings.Dhuhr },
+            { name: 'العصر', time: timings.Asr },
+            { name: 'المغرب', time: timings.Maghrib },
+            { name: 'العشاء', time: timings.Isha }
+        ];
+
+        let next = prayerTimes.find(p => {
+            const [h, m] = p.time.split(':');
+            const pDate = new Date();
+            pDate.setHours(h, m, 0);
+            return pDate > now;
+        });
+
+        if (!next) next = prayerTimes[0]; // إذا انتهت صلوات اليوم، التالية هي الفجر
+
+        document.getElementById('next-prayer-msg').innerText = `الصلاة القادمة: ${next.name} (${next.time})`;
+    }
+
+    window.onload = getPrayers;
+</script>
+
+</body>
+</html>
